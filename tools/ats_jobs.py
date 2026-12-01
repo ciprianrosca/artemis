@@ -22,6 +22,7 @@ import http.client
 import json
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -30,12 +31,26 @@ from common import REMOTE, Filters, load_knowledge, utf8_console
 utf8_console()
 
 
+# Waits after an HTTP 429 before retrying. Workday rate-limits bursts across all its tenants, so a
+# scan that pauses and retries finishes, where one that gives up on the first 429 loses the board.
+BACKOFF = (30, 90)
+WORKDAY_PAUSE = 2.0  # seconds between Workday requests; back-to-back pages trigger 429s
+WORKDAY_GAP = 20     # seconds between two Workday companies: Workday rate-limits per caller across tenants
+
+
 def get(url, data=None):
     req = urllib.request.Request(url, data=data, headers={
         "User-Agent": "Mozilla/5.0", "Accept": "application/json",
         **({"Content-Type": "application/json"} if data else {})})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return json.loads(r.read().decode("utf-8", "replace"))
+    for wait in BACKOFF + (None,):
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return json.loads(r.read().decode("utf-8", "replace"))
+        except urllib.error.HTTPError as e:
+            if e.code != 429 or wait is None:
+                raise
+            ra = e.headers.get("Retry-After", "")
+            time.sleep(int(ra) if ra.isdigit() and int(ra) <= 120 else wait)
 
 
 def strip(s):
@@ -95,10 +110,24 @@ def workable(slug, **_):
 
 def workday(slug, search="", cap=200, title_ok=None, **_):
     """slug = tenant/wdN/site, from the careers URL https://<tenant>.<wdN>.myworkdayjobs.com/<site>.
-    Workday has no 'all jobs' feed, so we page through a keyword search (the title filter runs after)."""
+    Workday has no 'all jobs' feed, so we page through keyword searches (the title filter runs after).
+    `search` is one term or a list of terms (knowledge.json → filters.workday_search). A place name
+    ("Bucharest") catches every local role whatever its title; a title term alone misses synonyms
+    ("director engineering" never returns "Sr. Engineering Manager")."""
+    terms = [search] if isinstance(search, str) else list(search) or [""]
+    seen = set()
+    for term in terms:
+        for j in _workday_term(slug, term, cap, title_ok):
+            if j["url"] not in seen:
+                seen.add(j["url"])
+                yield j
+
+
+def _workday_term(slug, search, cap, title_ok):
     tenant, wd, site = slug.split("/")
     base = f"https://{tenant}.{wd}.myworkdayjobs.com"
     for offset in range(0, cap, 20):
+        time.sleep(WORKDAY_PAUSE)
         d = get(f"{base}/wday/cxs/{tenant}/{site}/jobs",
                 json.dumps({"appliedFacets": {}, "limit": 20, "offset": offset, "searchText": search}).encode())
         posts = d.get("jobPostings", [])
@@ -107,6 +136,7 @@ def workday(slug, search="", cap=200, title_ok=None, **_):
             if loc and re.fullmatch(r"\d+ Locations", loc) and (title_ok is None or title_ok(j["title"])):
                 # Workday collapses multi-city roles to "N Locations"; the detail call has the list.
                 try:
+                    time.sleep(WORKDAY_PAUSE)
                     info = get(f"{base}/wday/cxs/{tenant}/{site}{j.get('externalPath', '')}")["jobPostingInfo"]
                     loc = "; ".join([info.get("location") or ""] + (info.get("additionalLocations") or []))
                 except (OSError, http.client.HTTPException, KeyError, ValueError):
@@ -149,7 +179,12 @@ def match(company, jobs, filters, loc_re=None, exclude_loc=None, full=False):
 
 def scan(entries, filters, loc_re=None, exclude_loc=None, full=False, workday_search=""):
     out, errors = [], []
+    last_workday = False
     for e in entries:
+        if e["ats"] == "workday":
+            if last_workday:
+                time.sleep(WORKDAY_GAP)
+            last_workday = True
         try:
             jobs = ATS[e["ats"]](e["slug"], search=workday_search, title_ok=filters.title_ok)
             out += match(e["company"], jobs, filters, loc_re, exclude_loc, full)
