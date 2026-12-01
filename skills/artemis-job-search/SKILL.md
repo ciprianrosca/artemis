@@ -24,6 +24,15 @@ CLI paths: `profile/` and `applications/`. Chat: the Project's knowledge files.
      `python tools/linkedin_jobs.py search "<title>" --location "<place>" --days 7`.
      Run one pass per entry in `search.linkedin_locations`; add `--remote` for the region pass.
      **At most 5 LinkedIn searches per run.** Stop LinkedIn for the run on any 429 warning and say so.
+     LinkedIn's guest search tolerates only about 4 page loads in a burst, so run the most
+     valuable query first and pause ~20 s between searches; after a 429, the job-alert emails
+     cover LinkedIn for that run.
+   - **Job-alert emails** (when a mail connector is on the user's personal account): search the
+     last 7 days for `from:jobalerts-noreply@linkedin.com OR from:jobs-noreply@linkedin.com`
+     (plus any job-board alert senders the user has) and read the digests. Each card carries the
+     title, company, place and LinkedIn job id (`/jobs/view/<id>`); "saved job" reminders show
+     roles the user saved but may not have logged. No rate limit, and it covers LinkedIn even
+     on days its guest search answers 429. Dedupe the ids against the pipeline. Read only; never act in the mailbox.
    - The manual watchlist (`watchlist_manual`): companies whose careers sites the tools can't
      read. Rotate through 3–4 per run with web search or web fetch.
    - `search.web_queries`: 2–4 per run with web search; open promising hits with web fetch.
@@ -46,6 +55,13 @@ CLI paths: `profile/` and `applications/`. Chat: the Project's knowledge files.
      tools keep near misses and label them **`remote-restricted`**. Check the JD for an Employer of
      Record or contractor option, or "work from anywhere" / region wording, before scoring location.
    - postings older than 30 days, unless it's a high fit on the company's own board
+   **Reading pages.** Fetch job pages from the shell with a plain request (curl or Python)
+   before giving up on a host: the web-fetch helper can't reach some sites (Built In, flexa,
+   Antal) that the shell can. Read the `JobPosting` JSON-LD or the visible text. A redirect to a
+   search page, or "this job was removed", means closed. Don't disguise the request as a browser
+   to get past a bot check: a 403 page goes to the user to open.
+   **Aggregator hits** (Built In, flexa, Jooble, GrabJobs, Jobgether, career.io): check the
+   page's removal notice and date before listing it, and confirm locations on the employer's board.
 5. **Score** every survivor with the rubric below. For the top 5–8, **fetch the full JD first**
    (`python tools/linkedin_jobs.py detail <id>` or web fetch). A score from the title alone is a
    guess: mark it `~`. Before recommending a role, check that it's still open on the employer's
