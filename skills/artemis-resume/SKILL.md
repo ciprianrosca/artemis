@@ -77,7 +77,8 @@ Summary, the bullet order and the keyword emphasis.
    directly from `contact.json`.
 4. **Write `cover.md`** if the application takes one or it's a direct email: ≤250 words and 3
    paragraphs. Why this company and role (specific and researched); the 2 proof points that map to
-   their top needs; a close with availability. Don't restate the resume.
+   their top needs; a close with availability. Don't restate the resume. Write it by the human-voice
+   rules (under "Getting to a human") and run `python tools/voice_check.py` on it before rendering.
 5. **Render.**
    CLI: `python tools/render_resume.py applications/<folder>/resume.md --name <First>_<Last>_CV`
    (and `cover.md --name <First>_<Last>_Cover_Letter`). This gives `.docx` and `.pdf`. Use the PDF by
@@ -114,9 +115,19 @@ Run steps 1, 2 and 4 of `tailor`, then render.
 
 ## `artemis answers <url>`: application-form questions
 Draft answers to the form's questions ("Why us?", "Describe a hard technical problem"...) from
-the fact bank and story bank, within each field's character limit, as text in `answers.md`. The
-user pastes and submits them. Artemis never fills in or submits the form. Write them by the
-answer rules below.
+the fact bank and story bank, within each field's character limit. The user pastes and submits
+them. Artemis never fills in or submits the form. Write them by the answer rules and the human-voice
+rules below.
+
+Save the same answers in two files in the application folder:
+- `answers.txt`: plain text that opens cleanly in Notepad or TextEdit. Windows line endings, no
+  Markdown. The apply link and the CV to upload at the top, then every form field in the form's
+  order as `---- <question> ----` with the answer on the next lines, admin fields included.
+  Notes for the user go last, under `---- Notes (not for the form) ----`.
+- `answers.md`: the same content with the questions in bold.
+
+Before handing them over, run `python tools/voice_check.py applications/<folder>/answers.txt` and
+rewrite until it prints `Voice check: clean.`
 
 ## Getting to a human
 
@@ -160,6 +171,18 @@ Don't spend a cold application on it.
 - **Optional fields that feed the score** (LinkedIn URL, portfolio/GitHub, "anything else"):
   fill them. Empty fields score lower.
 - **Notice / start date:** state it plainly ("available now").
+
+**3b. Human voice** (answers, cover letters and outreach messages). Many forms now run an
+"AI-written" screen, and recruiters skim for the same tells. Write like the candidate talking:
+- Paragraphs, not bullet lists or bold labels ("Clear ownership. This mattered most…").
+- No em or en dashes, no semicolons, and no colon lead-ins ("What worked well:", "The lesson:").
+- No stock phrases: "In other words", "I'd defend", "leverage", "robust", "crucial", "moreover",
+  "passionate about", "I'm excited to", "journey" (the full list is in `tools/voice_check.py`).
+- Vary sentence length: some short, some long. Contractions are fine. Plain everyday words.
+- One concrete detail per point, said the way they'd say it in an interview.
+- The facts don't change: same numbers, same claims, all from the fact bank.
+No checker can promise a pass, because AI detectors are unreliable. Tell the user to read each
+answer aloud once and change anything that doesn't sound like them; their own edits help most.
 
 **4. Channel and timing.**
 - Apply within 72 hours of the posting date. Ranked lists favour early applicants, and recruiters

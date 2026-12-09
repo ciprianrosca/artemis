@@ -71,5 +71,7 @@ Draft the message **as text** for the user to send. Never send it through any co
   send a tailored CV, and an easy out.
 - **Recruiter reply:** interested / not now / not interested, each keeping the door open. Include
   pay or availability only if the user approves.
-Give 2 variants per message. The tone is peer to peer, not supplicant, with no flattery. Log every
+Give 2 variants per message. The tone is peer to peer, not supplicant, with no flattery. Write them by
+the human-voice rules in `skills/artemis-resume/SKILL.md` (3b) and check longer ones with
+`python tools/voice_check.py`. Log every
 sent message in the pipeline under last contact once the user says they sent it.
